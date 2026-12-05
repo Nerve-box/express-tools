@@ -136,15 +136,10 @@ This iteration has been thoroughly battle-tested in personal projects.
 
 A very special shoutout to [@drawm](https://github.com/drawm), [@mats852](https://github.com/mats852), [@emeraldsanto](https://github.com/emeraldsanto) and the many others that helped me write the early iterations of this.
 
-## TODO
-
-- More test cases (Ex: complex apps with nested routers)
-- Benchmark OAS validation against Zod
 
 
 ## Roadmap
 
-- [ ] JSON-RPC plugin
 - [ ] GraphQL plugin
 - [ ] Websockets plugin
 

@@ -3,10 +3,10 @@
 *Bring your Express API to the modern web*
 
 - Express 5 compatible - no wrappers or monkey-patching
-- Request/response validation
+- Request/object validation
 - Dynamically generated documentation 
-- Define or redefine as much of your spec 
-- Supports OpenAPI 2.x, 3.x
+- Define or redefine as much of your spec directly in your route definition
+- Supports OpenAPI 3.x
 
 ## Getting started
 
@@ -71,27 +71,17 @@ server.post(
 
 ```
 
-The response middleware adds response validation to your route, just before writing to the socket.
+You may also run assertions against specific schemas at any point, which will include your definitions. This can be useful if you need to validate responses.
 
 ```javascript
 
-server.post(
-  '/user',
-  definition({
-    description: 'Creates a user',
-    parameters: [
-      { 
-        name: 'body',
-        in: 'body',
-        schema: { $ref: 'user' },
-      }
-    ],
-    responses: {
-      default: { schema: { $ref: 'user' } },
-    },
-  }),
-  OAS.response,
-  (req, res, next) => { /* Your business logic handler */ });
+  (req, res, next) => {
+    const response = { foo: '123' };
+    const errors = OAS.validateObject(response, { type: 'object', properties: { foo: { type: 'number' } } });
+
+    if (errors?.length) return res.status(500).end('Response validation failed');
+    //...
+  }
 
 ```
 

@@ -86,44 +86,6 @@ describe('Basic express router', () => {
     });
   });
 
-  describe('with an augmented route, passing the route object', () => {
-    beforeEach(async () => {
-      app.get('/foo', definition({ get: {
-        description: 'Get a User by Id',
-        parameters: [
-          {
-            name: 'id',
-            in: 'path',
-            type: 'string',
-          },
-        ],
-        responses: {
-          default: { schema: { $ref: '#/components/user' } },
-        },
-      } }), (req, res, next) => {
-        res.status(200).json({ data: 'Hello world' });
-        return next();
-      });
-
-      OAS.compile();
-
-      await new Promise<void>((resolve, reject) => {
-        server = app.listen(port, (err) => {
-          if (err) reject(err);
-          else resolve();
-        });
-      });
-    });
-
-    test('should reply with a 200', async () => {
-      const req = await fetch(`http://localhost:${port}/foo`);
-      const response = await req?.json();
-
-      assert.strictEqual(req.status, 200);
-      assert.strictEqual(response.data, 'Hello world');
-    });
-  });
-
   describe('with validation', () => {
     beforeEach(async () => {
       app.get('/foo/:id', definition({
@@ -271,6 +233,7 @@ describe('Basic express router', () => {
     });
   });
 
+  /*
   describe('with response formatting on valid body', () => {
     beforeEach(async () => {
       app.get('/foo/:id', definition({
@@ -356,5 +319,5 @@ describe('Basic express router', () => {
 </html>
 `);
     });
-  });
+  }); */
 });

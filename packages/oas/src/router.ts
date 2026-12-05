@@ -1,16 +1,16 @@
 import Express from 'express';
-import OpenApiSpecification from 'swagger-route-validator';
-import { expressRequestValidation, expressResponseValidation } from 'swagger-route-validator';
+import type { OpenApiSpecification } from 'swagger-route-validator';
+import { expressRequestValidation, validate } from 'swagger-route-validator';
 import { formatPathToOAS, mergeDefinitions } from './utils.ts';
 
 interface OASRouter {
   compile: () => void
   documentation: (req, res, next) => void
   validation: (req, res, next) => void
-  response: (req, res, next) => void
+  validateObject: (obj, schema) => Errors[]
 }
 
-interface Spec extends Partial<OpenApiSpecification.OpenApiSpecification> {
+interface Spec extends Partial<OpenApiSpecification> {
   components: any
 }
 
@@ -73,18 +73,9 @@ export default function router(expressApp: Express.Application, spec: Spec): OAS
     throw new Error(`Request validation middleware added, but no definition could be found for ${operationId}.${req.method.toLowerCase()}`);
   }
 
-  function response(req, res, next) {
-    if (!req.route) throw new Error('Response validation middleware must be added to a route');
-
-    let operationId = formatPathToOAS(req.route.path);
-    // subtract spec basePath if exists
-    if (state.basePath && state.basePath !== '/' && operationId.indexOf(state.basePath) === 0) operationId = operationId.replace(state.basePath, '');
-    const matchingSpec = state.paths?.[operationId]?.[req.method.toLowerCase()];
-
-    if (matchingSpec) return expressResponseValidation(matchingSpec, {}, state)(req, res, next);
-
-    throw new Error(`Response validation middleware added, but no definition could be found for ${operationId}.${req.method.toLowerCase()}`);
+  function validateObject(obj, schema) {
+    return validate(schema, obj, state);
   }
 
-  return { compile, documentation, validation, response };
+  return { compile, documentation, validation, validateObject };
 }

@@ -1,5 +1,18 @@
 # Changelog
 
+## [v0.0.5]
+
+### Changes
+
+- Exports a single bundled file (`esbuild`)
+- Updated SRV and route schema entrypoint (no longer accepts top level route in overrides)
+- Deprecated the `response` validator method (too hacky), instead surfaced plain object valiudation from SRV, augmented with the full spec object
+
+
+## [v0.0.4] - Test pre-release
+
+commit [#]()
+
 ## [v0.0.3] - HOTFIX
 
 commit [#]()

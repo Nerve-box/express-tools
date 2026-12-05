@@ -22,8 +22,8 @@ export default function Definition(routeDefinition: RouteDefinition | PathDefini
     key => ['summary', 'description', 'operationId', 'parameters', 'responses', 'requestBody', 'tags'].includes(key),
   );
 
-  if (!hasHttpMethods && !hasOperationFields) {
-    throw new Error('Route definition must contain either HTTP method definitions or operation fields');
+  if (hasHttpMethods || !hasOperationFields) {
+    throw new Error('Route definition is invalid');
   }
 
   function OASDefinition(req?: Request, res?: Response, next?: NextFunction) {
@@ -31,8 +31,6 @@ export default function Definition(routeDefinition: RouteDefinition | PathDefini
 
     return next?.();
   }
-
-  OASDefinition.OASType = 'definition';
 
   return OASDefinition;
 }

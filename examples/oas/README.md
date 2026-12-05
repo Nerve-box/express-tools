@@ -5,8 +5,7 @@ This example demonstrates how to use the `@express-tools/oas` package to add Ope
 ## Features
 
 - OpenAPI 3.1.0 specification
-- Request validation
-- Response validation
+- Request and object validation
 - Auto-generated documentation endpoint
 - RESTful user management API
 
@@ -71,9 +70,10 @@ curl -X POST http://localhost:3000/users \
 ### 1. Router Setup
 
 ```typescript
-import { router as OASRouter } from '@express-tools/oas';
+import { router as OASRouter, definition } from '@express-tools/oas';
 
-const app = OASRouter(express(), {
+const app = express();
+const OAS= OASRouter(app, {
   openapi: '3.1.0',
   info: { title: 'My API', version: '1.0.0' },
   components: { /* schemas */ }
@@ -96,8 +96,7 @@ app.get('/users/:id',
 ### 3. Validation
 
 ```typescript
-validation()  // Validates request parameters, query, body
-response()    // Validates response body against schema
+OAS.validation  // Validates request parameters, query, body
 ```
 
 ### 4. Documentation

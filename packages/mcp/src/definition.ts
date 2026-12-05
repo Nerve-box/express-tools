@@ -33,7 +33,5 @@ export default function Definition(routeDefinition: MCPToolDefinition) {
     return next?.();
   }
 
-  MCPDefinition.MCPType = 'definition';
-
   return MCPDefinition;
 }

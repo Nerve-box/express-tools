@@ -69,11 +69,6 @@ describe('definition', () => {
       assert.strictEqual(typeof middleware, 'function');
     });
 
-    test('should have MCPType property set to "definition"', () => {
-      const middleware = definition(validDefinition);
-      assert.strictEqual(middleware.MCPType, 'definition');
-    });
-
     test('should return tool definition when called without request', () => {
       const toolDef = {
         name: 'test-tool',
