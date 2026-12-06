@@ -1,5 +1,4 @@
 import { Request, RequestHandler } from 'express';
-import { JSONRPCServer } from 'json-rpc-2.0';
 
 /**
  * JSON Schema definition for MCP tool schemas
@@ -24,7 +23,7 @@ export interface JSONSchema {
 
 /**
  * MCP tool handler function signature
- * Receives arguments and the original Express request context
+ * Receives the tool arguments and the Express request context, returns the tool result (or a promise of it)
  */
 export type MCPToolHandler<TArgs = Record<string, unknown>, TResult = unknown> = (
   args: TArgs,
@@ -46,6 +45,7 @@ export interface MCPToolDefinition {
   /**
    * Optional custom handler function.
    * If provided, this will be called instead of the route handler when invoked via MCP.
+   * Other middleware registered on the route (authentication, validation...) still runs before it.
    */
   handler?: MCPToolHandler
 }
@@ -74,18 +74,8 @@ export interface MCPSpec {
   tools?: MCPToolDefinition[]
   /** Predefined handlers for tools */
   handlers?: Record<string, MCPToolHandler>
-}
-
-/**
- * Internal MCP context stored on the Express app
- */
-export interface MCPContext {
-  /** Registered tools keyed by name */
-  tools: Record<string, MCPToolDefinition>
-  /** Tool handlers keyed by tool name */
-  handlers: Record<string, MCPToolHandler>
-  /** JSON-RPC 2.0 server instance */
-  server: JSONRPCServer
+  /** Maximum duration of a tool call in milliseconds, 0 to disable (default: 30000) */
+  timeout?: number
 }
 
 /**
@@ -96,17 +86,6 @@ export interface MCPRouter {
    * Compiles the routes
    */
   compile: () => void
-}
-
-/**
- * Express Request extended with MCP context
- */
-export interface MCPRequest extends Request {
-  /**
-   * The MCP context for this request
-   * @internal
-   */
-  _mcp?: MCPContext
 }
 
 /**
@@ -151,7 +130,12 @@ export interface MCPContent {
  * MCP tools/call response
  */
 export interface MCPToolCallResponse {
+  /** A single text item holding the response body (JSON-encoded unless it is a string) */
   content: MCPContent[]
+  /** The response body, when the tool has an outputSchema and the body is an object */
+  structuredContent?: Record<string, unknown>
+  /** Set when the route responded with a status >= 400, threw, or timed out */
+  isError?: boolean
 }
 
 declare module '@express-tools/mcp' {
@@ -283,9 +267,7 @@ declare module '@express-tools/mcp' {
     MCPToolDefinition,
     MCPServerInfo,
     MCPSpec,
-    MCPContext,
     MCPRouter,
-    MCPRequest,
     MCPProtocolVersion,
     MCPInitializeResponse,
     MCPToolsListResponse,

@@ -1,22 +1,23 @@
-import Express from 'express';
+import type Express from 'express';
 import type { OpenApiSpecification } from 'swagger-route-validator';
 import { expressRequestValidation, validate } from 'swagger-route-validator';
-import { formatPathToOAS, mergeDefinitions } from './utils.ts';
+import { formatPathToOAS, getRouterStack, mergeDefinitions } from './utils.ts';
 
 interface OASRouter {
   compile: () => void
   documentation: (req, res, next) => void
   validation: (req, res, next) => void
-  validateObject: (obj, schema) => Errors[]
+  validateObject: (obj, schema) => unknown[]
 }
 
 interface Spec extends Partial<OpenApiSpecification> {
-  components: any
+  basePath?: string
+  components?: any
 }
 
-export default function router(expressApp: Express.Application, spec: Spec): OASRouter {
-  // Store a working copy of the spec in express app
-  const state = {
+export default function router(expressApp: Express.Application, spec: Spec = {}): OASRouter {
+  // User spec merged over the defaults. mergeDefinitions is pure, so neither this nor the user spec is ever mutated.
+  const base = mergeDefinitions({
     openapi: '3.1.0',
     info: {},
     servers: [],
@@ -24,15 +25,18 @@ export default function router(expressApp: Express.Application, spec: Spec): OAS
     paths: {},
     components: {},
     tags: [],
-  };
-  mergeDefinitions(state, spec);
+  }, spec);
+
+  // Spec served by the documentation and used for validation. Rebuilt from base by every compile.
+  let state = base;
 
   if (spec.basePath && spec.basePath !== '/') {
     expressApp.mountpath = spec.basePath;
   }
 
   function compile() {
-    const stack = expressApp.stack || expressApp.router.stack;
+    let next = base;
+    const stack = getRouterStack(expressApp);
 
     // Scan routes for definition middleware
     for (let i = 0; i < stack.length; i++) {
@@ -46,13 +50,12 @@ export default function router(expressApp: Express.Application, spec: Spec): OAS
           // subtract spec basePath if exists
           if (spec.basePath && spec.basePath !== '/' && operationId.indexOf(expressApp.mountpath) === 0) operationId = operationId.replace(expressApp.mountpath, '');
 
-          // Check if path level or method level
-          state.paths[formatPathToOAS(operationId)] = state.paths[formatPathToOAS(operationId)] || {};
-          if (override[definitionPlugin.method]) mergeDefinitions(state.paths[formatPathToOAS(operationId)], override);
-          else mergeDefinitions(state.paths[formatPathToOAS(operationId)], { [definitionPlugin.method]: override });
+          next = mergeDefinitions(next, { paths: { [formatPathToOAS(operationId)]: { [definitionPlugin.method]: override } } });
         }
       }
     }
+
+    state = next;
   }
 
   function documentation(req, res) {

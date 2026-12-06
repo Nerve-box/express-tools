@@ -2,7 +2,7 @@
 
 *Bring your Express API to the modern web*
 
-- Express 5 compatible - no wrappers or monkey-patching
+- Express v4 and v5 compatible - no wrappers or monkey-patching
 - Request/object validation
 - Dynamically generated documentation 
 - Define or redefine as much of your spec directly in your route definition

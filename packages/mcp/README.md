@@ -4,7 +4,7 @@
 
 Expose existing Express routes as MCP tools with no handler changes.
 
-- Express 5 compatible - no wrappers or monkey-patching
+- Express v4 and v5 compatible - no wrappers or monkey-patching
 - Model Context Protocol (MCP) support via JSON-RPC 2.0
 - Expose your Express routes as AI-accessible tools
 - Automatic tool registration and discovery
@@ -82,9 +82,13 @@ server.post('/calculate', definition({
 **How it works:**
 
 - When called via **HTTP POST**, `req.body` contains the JSON payload
-- When called via **MCP**, the tool arguments are automatically mapped to `req.body`
-- The response from `res.json()` works for both HTTP and MCP calls
+- When called via **MCP**, the tool arguments are automatically mapped to `req.body` (and to `req.params` / `req.query`)
+- MCP calls go through the whole route: middleware registered on the route (authentication, validation...) runs before the handler, exactly as it does for HTTP
+- The tool request inherits from the MCP HTTP request, so headers, `req.get()` and anything set by app-level middleware (e.g. `req.user`) are available
+- Whatever the route sends (`res.json()`, `res.send()`, `res.end()`...) becomes the tool result. Responses with a status of 400 or more, errors and timeouts are reported as tool errors (`isError: true`); messages of 5xx errors are not exposed
 - This unified approach means you write one handler for both access methods
+
+Tools can also provide their own `handler(args, req)`, which replaces the route handler for MCP calls; its return value is the tool result. Tool calls time out after 30 seconds by default, configurable with the `timeout` option (in milliseconds, `0` to disable).
 
 ## MCP Protocol
 
