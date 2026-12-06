@@ -1,6 +1,6 @@
 import { describe, test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import definition from './definition.ts';
+import definition, { MCP_DEFINITION } from './definition.ts';
 import type { Request, Response } from 'express';
 
 describe('definition', () => {
@@ -69,14 +69,14 @@ describe('definition', () => {
       assert.strictEqual(typeof middleware, 'function');
     });
 
-    test('should return tool definition when called without request', () => {
+    test('should expose the tool definition through the MCP_DEFINITION symbol', () => {
       const toolDef = {
         name: 'test-tool',
         description: 'A test tool',
         inputSchema: { type: 'object' as const },
       };
       const middleware = definition(toolDef);
-      const result = middleware();
+      const result = middleware[MCP_DEFINITION];
 
       assert.deepStrictEqual(result, toolDef);
     });
@@ -102,7 +102,7 @@ describe('definition', () => {
         outputSchema: { type: 'object' as const, properties: { result: { type: 'number' as const } } },
       };
       const middleware = definition(toolDef);
-      const result = middleware();
+      const result = middleware[MCP_DEFINITION];
 
       assert.deepStrictEqual(result.outputSchema, toolDef.outputSchema);
     });
@@ -115,7 +115,7 @@ describe('definition', () => {
         handler,
       };
       const middleware = definition(toolDef);
-      const result = middleware();
+      const result = middleware[MCP_DEFINITION];
 
       assert.strictEqual(result.handler, handler);
     });
@@ -127,7 +127,7 @@ describe('definition', () => {
         inputSchema: { type: 'object' as const },
       };
       const middleware = definition(toolDef);
-      const result = middleware();
+      const result = middleware[MCP_DEFINITION];
 
       assert.strictEqual(result.description, 'A helpful test tool');
     });

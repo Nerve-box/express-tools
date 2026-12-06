@@ -7,6 +7,9 @@ type PathDefinition = NonNullable<OpenApiSpecification['paths']>[string];
 // Extract RouteDefinition from PathDefinition methods
 type RouteDefinition = NonNullable<PathDefinition['get']>;
 
+/** Marks definition middleware. Symbol.for keeps detection working across duplicate installs of the package. */
+export const OAS_DEFINITION = Symbol.for('@express-tools/oas/definition');
+
 export default function Definition(routeDefinition: RouteDefinition | PathDefinition) {
   // Basic validation - TypeScript types handle detailed schema validation
   if (!routeDefinition || typeof routeDefinition !== 'object') {
@@ -26,11 +29,9 @@ export default function Definition(routeDefinition: RouteDefinition | PathDefini
     throw new Error('Route definition is invalid');
   }
 
-  function OASDefinition(req?: Request, res?: Response, next?: NextFunction) {
-    if (!req) return routeDefinition;
-
-    return next?.();
+  function OASDefinition(req: Request, res: Response, next: NextFunction) {
+    next();
   }
 
-  return OASDefinition;
+  return Object.assign(OASDefinition, { [OAS_DEFINITION]: routeDefinition });
 }

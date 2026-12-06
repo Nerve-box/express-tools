@@ -7,7 +7,7 @@
  * - Request validation
  * - Auto-generated API documentation
  *
- * Run with: node --experimental-strip-types simple-api.ts
+ * Run with: npm start (or node simple-api.ts)
  * Then visit: http://localhost:3000/docs
  */
 
@@ -46,6 +46,8 @@ const apiSpec = {
 
 // Initialize OAS-enhanced Express app
 const app = express();
+app.use(express.json());
+
 const OAS = OASRouter(app, apiSpec);
 
 // Simple in-memory user store
@@ -61,9 +63,13 @@ app.get('/users', definition({
   responses: {
     200: {
       description: 'List of users',
-      schema: {
-        type: 'array',
-        items: { $ref: '#/components/schemas/User' },
+      content: {
+        'application/json': {
+          schema: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/User' },
+          },
+        },
       },
     },
   },
@@ -79,7 +85,7 @@ app.get('/users/:id', definition({
     {
       name: 'id',
       in: 'path',
-      type: 'string',
+      schema: { type: 'string' },
       required: true,
       description: 'User ID',
     },
@@ -87,11 +93,11 @@ app.get('/users/:id', definition({
   responses: {
     200: {
       description: 'User found',
-      schema: { $ref: '#/components/schemas/User' },
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/User' } } },
     },
     404: {
       description: 'User not found',
-      schema: { $ref: '#/components/schemas/Error' },
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
     },
   },
 }), OAS.validation, (req, res) => {
@@ -106,30 +112,30 @@ app.get('/users/:id', definition({
 app.post('/users', definition({
   summary: 'Create a new user',
   description: 'Creates a new user in the system',
-  parameters: [
-    {
-      name: 'body',
-      in: 'body',
-      required: true,
-      schema: {
-        type: 'object',
-        properties: {
-          name: { type: 'string' },
-          email: { type: 'string', format: 'email' },
-          age: { type: 'integer', minimum: 0 },
+  requestBody: {
+    required: true,
+    content: {
+      'application/json': {
+        schema: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            email: { type: 'string', format: 'email' },
+            age: { type: 'integer', minimum: 0 },
+          },
+          required: ['name', 'email'],
         },
-        required: ['name', 'email'],
       },
     },
-  ],
+  },
   responses: {
     201: {
       description: 'User created',
-      schema: { $ref: '#/components/schemas/User' },
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/User' } } },
     },
     400: {
       description: 'Invalid request',
-      schema: { $ref: '#/components/schemas/Error' },
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
     },
   },
 }), OAS.validation, (req, res) => {

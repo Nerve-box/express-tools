@@ -250,6 +250,61 @@ for (const [label, express] of versions) {
       });
     });
 
+    describe('route support', () => {
+      beforeEach(async () => {
+        const renamed = definition({ name: 'renamed', inputSchema });
+        Object.defineProperty(renamed, 'name', { value: 'a' });
+        app.post('/renamed', renamed, (req, res) => res.json('renamed'));
+
+        // A function that merely shares the name is not a definition
+        app.post('/impostor', function MCPDefinition(req, res, next) {
+          next();
+        }, (req, res) => res.json('impostor'));
+
+        app.route('/item')
+          .get(definition({ name: 'get_item', inputSchema }), (req, res) => res.json(`${req.method} item`))
+          .post(definition({ name: 'create_item', inputSchema }), (req, res) => res.json(`${req.method} item`));
+
+        app.all('/any', definition({ name: 'any', inputSchema }), (req, res) => res.json(`${req.method} any`));
+        app.route('/route-all').all(definition({ name: 'route_all', inputSchema })).get((req, res) => res.json(`${req.method} route-all`));
+
+        app.post(['/first', '/second'], definition({ name: 'array_path', inputSchema }), (req, res) => res.json('array'));
+        app.post(/^\/regex$/, definition({ name: 'regex_path', inputSchema }), (req, res) => res.json('regex'));
+
+        MCP.compile();
+        server = await listen(app);
+      });
+
+      test('should detect definitions by symbol, not by function name', async () => {
+        const data = await rpc('tools/list');
+        const names = data.result.tools.map(tool => tool.name);
+
+        assert.ok(names.includes('renamed'));
+        assert.strictEqual(names.length, 9);
+        assert.strictEqual((await call('renamed')).result.content[0].text, 'renamed');
+      });
+
+      test('should register every definition of a chained route with its own method', async () => {
+        assert.strictEqual((await call('get_item')).result.content[0].text, 'GET item');
+        assert.strictEqual((await call('create_item')).result.content[0].text, 'POST item');
+      });
+
+      test('should register app.all() definitions once and invoke them with POST', async () => {
+        const data = await rpc('tools/list');
+        assert.strictEqual(data.result.tools.filter(tool => tool.name === 'any').length, 1);
+        assert.strictEqual((await call('any')).result.content[0].text, 'POST any');
+      });
+
+      test('should invoke route.all() definitions with the method of the route', async () => {
+        assert.strictEqual((await call('route_all')).result.content[0].text, 'GET route-all');
+      });
+
+      test('should support array and RegExp route paths', async () => {
+        assert.strictEqual((await call('array_path')).result.content[0].text, 'array');
+        assert.strictEqual((await call('regex_path')).result.content[0].text, 'regex');
+      });
+    });
+
     describe('compile', () => {
       test('should produce the same tools when called multiple times', async () => {
         app.post('/noop', definition({ name: 'noop', inputSchema }), (req, res) => res.json(req.body));

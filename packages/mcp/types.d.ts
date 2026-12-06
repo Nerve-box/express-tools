@@ -76,6 +76,12 @@ export interface MCPSpec {
   handlers?: Record<string, MCPToolHandler>
   /** Maximum duration of a tool call in milliseconds, 0 to disable (default: 30000) */
   timeout?: number
+  /**
+   * Origins allowed to call the MCP endpoint from a browser, e.g. ['https://app.example.com'].
+   * Requests with any other Origin header are refused with 403 (DNS rebinding protection);
+   * requests without an Origin header (non-browser clients) are always accepted. Use ['*'] to allow every origin.
+   */
+  allowedOrigins?: string[]
 }
 
 /**
@@ -89,9 +95,9 @@ export interface MCPRouter {
 }
 
 /**
- * MCP protocol version
+ * Supported MCP protocol versions. `initialize` echoes the client's version when supported, the latest one otherwise.
  */
-export type MCPProtocolVersion = '2024-11-05';
+export type MCPProtocolVersion = '2025-06-18' | '2025-03-26' | '2024-11-05';
 
 /**
  * MCP initialize response
@@ -207,32 +213,37 @@ declare module '@express-tools/mcp' {
   /**
    * Wrap an Express app with Model Context Protocol functionality.
    * Sets up JSON-RPC 2.0 endpoint and implements MCP protocol methods:
-   * - initialize: Returns server info and capabilities
+   * - initialize: Negotiates the protocol version, returns server info and capabilities
+   * - ping: Returns an empty result
    * - tools/list: Lists all registered tools
    * - tools/call: Executes a tool by name
    *
    * @param expressApp - Your express application
    * @param spec - MCP configuration (serverInfo is required)
-   * @returns RequestHandler
+   * @returns MCPRouter, whose `compile()` registers the tools defined on routes
    *
    * @example Basic setup
    * ```typescript
    * const server = express();
    *
-   * server.use('/mcp', router({
+   * const MCP = router(server, {
    *   serverInfo: {
    *     name: 'my-api',
    *     version: '1.0.0'
    *   },
    *   basePath: '/mcp' // Optional, defaults to '/mcp'
-   * }));
+   * });
+   *
+   * // ...route definitions
+   *
+   * MCP.compile();
    * ```
    *
    * @example With predefined tools
    * ```typescript
    * const server = express();
    *
-   * server.use('/mcp', router({
+   * router(server, {
    *   serverInfo: {
    *     name: 'my-api',
    *     version: '1.0.0'
@@ -255,7 +266,7 @@ declare module '@express-tools/mcp' {
    *       return { temperature: 72, conditions: 'Sunny' };
    *     }
    *   }
-   * }));
+   * }).compile();
    * ```
    */
   export function router(expressApp: Express.Application, spec: MCPSpec): MCPRouter;

@@ -1,0 +1,8 @@
+{
+    "name": "express-tools-example-mcp",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "start": "node index.ts"
+    }
+}

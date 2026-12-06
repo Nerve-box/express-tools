@@ -1,11 +1,90 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPathToOAS, formatPathFromOAS, mergeDefinitions } from './utils.ts';
+import { expandExpressPath, formatPathFromOAS, mergeDefinitions, withoutPathParams } from './utils.ts';
 
 describe('Utils', () => {
-  describe('formatPathToOAS', () => {
-    test('should convert a valid express-type path to OAS format', () => {
-      assert.strictEqual(formatPathToOAS('/foo/:id'), '/foo/{id}');
+  describe('expandExpressPath', () => {
+    const paths = (path: string, express4 = false) => expandExpressPath(path, express4).map(v => v.path);
+
+    test('should convert named parameters', () => {
+      assert.deepStrictEqual(expandExpressPath('/foo/:id/bar/:other_id'), [{ path: '/foo/{id}/bar/{other_id}', params: ['id', 'other_id'], omitted: [] }]);
+    });
+
+    test('should keep paths without parameters', () => {
+      assert.deepStrictEqual(paths('/'), ['/']);
+      assert.deepStrictEqual(paths('/foo/bar'), ['/foo/bar']);
+      assert.deepStrictEqual(paths('/foo:bar'), ['/foo{bar}']);
+      assert.deepStrictEqual(paths('/foo:bar', true), ['/foo{bar}']);
+    });
+
+    describe('express 5 syntax', () => {
+      test('should convert quoted parameter names', () => {
+        assert.deepStrictEqual(paths('/:"user-id"/:"a\\"b"'), ['/{user-id}/{a"b}']);
+      });
+
+      test('should convert named wildcards', () => {
+        assert.deepStrictEqual(expandExpressPath('/files/*filePath'), [{ path: '/files/{filePath}', params: ['filePath'], omitted: [] }]);
+      });
+
+      test('should expand optional groups', () => {
+        assert.deepStrictEqual(expandExpressPath('/user{/:id}'), [
+          { path: '/user', params: [], omitted: ['id'] },
+          { path: '/user/{id}', params: ['id'], omitted: [] },
+        ]);
+      });
+
+      test('should expand nested and successive optional groups', () => {
+        assert.deepStrictEqual(paths('/a{/:b{/:c}}'), ['/a', '/a/{b}', '/a/{b}/{c}']);
+        assert.deepStrictEqual(paths('/file{.:ext}{/:version}'), ['/file', '/file/{version}', '/file.{ext}', '/file.{ext}/{version}']);
+        assert.deepStrictEqual(paths('{/:id}'), ['/', '/{id}']);
+      });
+
+      test('should unescape escaped characters', () => {
+        assert.deepStrictEqual(paths('/a\\{b\\}/\\:c/\\*'), ['/a{b}/:c/*']);
+      });
+
+      test('should reject invalid paths, as express 5 does', () => {
+        assert.throws(() => expandExpressPath('/user/:id?'), TypeError);
+      });
+    });
+
+    describe('express 4 syntax', () => {
+      test('should expand optional parameters, with their leading slash', () => {
+        assert.deepStrictEqual(expandExpressPath('/user/:id?', true), [
+          { path: '/user', params: [], omitted: ['id'] },
+          { path: '/user/{id}', params: ['id'], omitted: [] },
+        ]);
+      });
+
+      test('should drop custom parameter patterns', () => {
+        assert.deepStrictEqual(paths('/user/:id(\\d+)/:slug([a-z(]+)', true), ['/user/{id}/{slug}']);
+        assert.deepStrictEqual(paths('/user/:id(\\d+)?', true), ['/user', '/user/{id}']);
+      });
+
+      test('should name unnamed wildcards like req.params', () => {
+        assert.deepStrictEqual(paths('/files/*/*', true), ['/files/{0}/{1}']);
+      });
+
+      test('should expand optional parameters after a dot', () => {
+        assert.deepStrictEqual(paths('/file.:ext?', true), ['/file', '/file.{ext}']);
+      });
+
+      test('should keep braces and double colons literal, as express 4 does', () => {
+        assert.deepStrictEqual(paths('/a{b}', true), ['/a{b}']);
+        assert.deepStrictEqual(paths('/time/12::30', true), ['/time/12:{30}']);
+      });
+    });
+  });
+
+  describe('withoutPathParams', () => {
+    const definition = { description: 'd', parameters: [{ name: 'id', in: 'path' }, { name: 'id', in: 'query' }, { name: 'other', in: 'path' }] };
+
+    test('should remove omitted path parameters only', () => {
+      assert.deepStrictEqual(withoutPathParams(definition, ['id']), { description: 'd', parameters: [{ name: 'id', in: 'query' }, { name: 'other', in: 'path' }] });
+    });
+
+    test('should return the definition itself when nothing is omitted', () => {
+      assert.strictEqual(withoutPathParams(definition, []), definition);
     });
   });
 

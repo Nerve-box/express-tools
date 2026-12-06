@@ -2,14 +2,31 @@
 
 ## [v0.0.5]
 
-### Changes
-
+### Common changes
 - Exports a single bundled file (`esbuild`)
+- Definition middleware is now identified via a Symbol (survives bundling)
+- Fixed various examples and documentation samples (eg: using OpenApi v2 syntax)
+- Fixed husky hook config
+
+### OAS
+
 - Updated SRV and route schema entrypoint (no longer accepts top level route in overrides)
 - Deprecated the `response` validator method (too hacky), instead surfaced plain object valiudation from SRV, augmented with the full spec object
+- Fixed schema merge error
+- More express route pattern support (path-to-regexp added as a peer dep)
+- Added support for `app.all()`
+- Added support for chained route construction
+- Added support for non-string paths (arrays, regexp)
+- No longer hacking router basePath
+- Fixed exceptions on HEAD request validation when only other verbs are defined
+
+### MCP
+
 - Ensured MCP uses all of a route's middleware stack
 - Added MCP tool call timeout
-- Fixed schema merge error in OAS 
+- The MCP Streamable server checks the Origin header to prevent DNS-rebinding attacks
+- Added `ping`
+- Added protocol version negociation
 
 ## [v0.0.4] - Test pre-release
 

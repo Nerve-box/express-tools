@@ -188,7 +188,6 @@ for (const [label, express] of versions) {
 
         assert.strictEqual(req.status, 200);
         assert.deepStrictEqual(response, {
-          basePath: '/api',
           components: {
             user: {
               description: 'User model',
@@ -231,7 +230,7 @@ for (const [label, express] of versions) {
               },
             },
           },
-          servers: [],
+          servers: [{ url: '/api' }],
           tags: [],
         });
       });
@@ -407,7 +406,6 @@ for (const [label, express] of versions) {
 
         assert.strictEqual(req.status, 200);
         assert.deepStrictEqual(response, {
-          basePath: '/api',
           components: {},
           info: {},
           openapi: '3.1.0',
@@ -433,7 +431,7 @@ for (const [label, express] of versions) {
               },
             },
           },
-          servers: [],
+          servers: [{ url: '/api' }],
           tags: [],
         });
       });

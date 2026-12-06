@@ -13,16 +13,12 @@
         "lint": "eslint --ext .ts .",
         "lint:fix": "eslint --ext .ts . --fix",
         "test": "npm run test --workspaces --if-present",
-        "build": "npm run build --workspaces --if-present"
+        "build": "npm run build --workspaces --if-present",
+        "prepare": "husky"
     },
     "repository": {
         "type": "git",
         "url": "git+https://github.com/nerve-box/express-tools.git"
-    },
-    "husky": {
-        "hooks": {
-            "pre-push": "npm run lint"
-        }
     },
     "author": "Frederic Charette <fredericcharette@gmail.com>",
     "license": "Apache-2.0",

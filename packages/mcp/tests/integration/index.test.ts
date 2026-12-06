@@ -54,7 +54,7 @@ for (const [label, express] of versions) {
             jsonrpc: '2.0',
             id: 1,
             method: 'initialize',
-            params: {},
+            params: { protocolVersion: '2024-11-05' },
           }),
         });
 
@@ -343,7 +343,7 @@ for (const [label, express] of versions) {
         assert.ok(data.error !== undefined);
       });
 
-      test('should return 204 for JSON-RPC notifications', async () => {
+      test('should return 202 for JSON-RPC notifications', async () => {
         const {
           status,
         } = await fetch(`http://localhost:${port}/mcp`, {
@@ -357,7 +357,7 @@ for (const [label, express] of versions) {
           }),
         });
 
-        assert.strictEqual(status, 204);
+        assert.strictEqual(status, 202);
       });
     });
 

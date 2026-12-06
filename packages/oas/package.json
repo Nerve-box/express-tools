@@ -27,10 +27,15 @@
     "dependencies": {
         "swagger-route-validator": "^5.0.1"
     },
+    "peerDependencies": {
+        "express": "^4.16.0 || ^5.0.0",
+        "path-to-regexp": "^8.0.0"
+    },
     "devDependencies": {
         "esbuild": "^0.28.2",
         "express": "^5.3.0",
-        "express4": "npm:express@^4.22.3"
+        "express4": "npm:express@^4.22.3",
+        "path-to-regexp": "^8.4.2"
     },
     "typings": "types.d.ts",
     "scripts": {

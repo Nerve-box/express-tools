@@ -1,6 +1,7 @@
 import Express from 'express';
 import { STATUS_CODES } from 'node:http';
 import { JSONRPCErrorCode, JSONRPCErrorException, JSONRPCServer } from 'json-rpc-2.0';
+import { MCP_DEFINITION } from './definition.ts';
 import { createMockResponse, getRouterStack } from './utils.ts';
 import type { CapturedResponse } from './utils.ts';
 
@@ -11,6 +12,9 @@ interface MCPRouter {
 type ToolInvoker = (args: Record<string, unknown>, req) => Promise<CapturedResponse>;
 
 const DEFAULT_TIMEOUT = 30_000;
+
+/** Supported MCP protocol versions, latest first */
+const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -178,8 +182,9 @@ export default function router(expressApp: Express.Application, spec: any = {}):
     },
   });
 
-  server.addMethod('initialize', () => ({
-    protocolVersion: '2024-11-05',
+  // Version negotiation: echo the client's version when supported, otherwise propose the latest one
+  server.addMethod('initialize', params => ({
+    protocolVersion: PROTOCOL_VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOL_VERSIONS[0],
     capabilities: {
       tools: {
         listChanged: false,
@@ -187,6 +192,8 @@ export default function router(expressApp: Express.Application, spec: any = {}):
     },
     serverInfo: spec.serverInfo,
   }));
+
+  server.addMethod('ping', () => ({}));
 
   server.addMethod('tools/list', () => ({ tools: Object.values(tools).map(publicTool) }));
 
@@ -217,31 +224,59 @@ export default function router(expressApp: Express.Application, spec: any = {}):
   function compile() {
     registerConfigTools();
 
-    const stack = getRouterStack(expressApp);
+    for (const layer of getRouterStack(expressApp)) {
+      const route = layer.route;
+      if (!route) continue;
 
-    // Scan routes for definition middleware
-    for (let i = 0; i < stack.length; i++) {
-      const route = stack[i].route;
-      if (route) {
-        const definitionPlugin = route.stack.find(middleware => middleware.handle.name === 'MCPDefinition');
-        if (definitionPlugin) {
-          const definition = definitionPlugin.handle();
+      // A route can hold several definitions: app.route('/x').get(definition(a), h).post(definition(b), h)
+      // app.all() repeats the same definition once per http method: the tool is then invoked with POST
+      const definitionLayers = new Map();
+      for (const routeLayer of route.stack) {
+        const definition = routeLayer.handle?.[MCP_DEFINITION];
+        if (definition && (!definitionLayers.has(definition) || routeLayer.method === 'post')) definitionLayers.set(definition, routeLayer);
+      }
 
-          tools[definition.name] = definition;
-          invokers[definition.name] = createRouteInvoker(route, definitionPlugin, definition);
-        }
+      for (const [definition, routeLayer] of definitionLayers) {
+        tools[definition.name] = definition;
+        invokers[definition.name] = createRouteInvoker(route, routeLayer, definition);
       }
     }
   }
 
-  expressApp.post(spec.basePath || '/mcp', Express.json(), (req, res) => {
+  const endpoint = spec.basePath || '/mcp';
+
+  // DNS rebinding protection: browsers always send an Origin header, which must be explicitly allowed.
+  // Requests without one (non-browser clients) are accepted.
+  const allowedOrigins = new Set<string>((spec.allowedOrigins || []).map(origin => (origin === '*' || origin === 'null' ? origin : new URL(origin).origin)));
+
+  function checkOrigin(req, res, next) {
+    const origin = req.get('origin');
+    if (origin === undefined || allowedOrigins.has('*') || allowedOrigins.has(origin)) return next();
+
+    res.status(403).json({ jsonrpc: '2.0', id: null, error: { code: JSONRPCErrorCode.InvalidRequest, message: `Origin not allowed: ${origin}` } });
+  }
+
+  expressApp.post(endpoint, checkOrigin, Express.json(), (req, res) => {
+    // Clients send the negotiated version on every request after initialize (2025-06-18 and later)
+    const version = req.get('mcp-protocol-version');
+    if (version && !PROTOCOL_VERSIONS.includes(version)) {
+      res.status(400).json({ jsonrpc: '2.0', id: null, error: { code: JSONRPCErrorCode.InvalidRequest, message: `Unsupported MCP protocol version: ${version}` } });
+      return;
+    }
+
     server.receive(req.body, req).then((jsonRPCResponse) => {
       if (jsonRPCResponse) res.json(jsonRPCResponse);
-      else res.sendStatus(204);
+      // Streamable HTTP: notifications and responses are acknowledged with 202 Accepted
+      else res.sendStatus(202);
     }, () => {
       if (res.headersSent) return;
       res.status(500).json({ jsonrpc: '2.0', id: req.body?.id ?? null, error: { code: JSONRPCErrorCode.InternalError, message: 'Internal error' } });
     });
+  });
+
+  // Streamable HTTP: servers that do not offer a server-to-client SSE stream must answer GET with 405
+  expressApp.get(endpoint, checkOrigin, (req, res) => {
+    res.set('Allow', 'POST').sendStatus(405);
   });
 
   return { compile };
