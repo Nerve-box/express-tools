@@ -7,7 +7,9 @@
 - Exports a single bundled file (`esbuild`)
 - Updated SRV and route schema entrypoint (no longer accepts top level route in overrides)
 - Deprecated the `response` validator method (too hacky), instead surfaced plain object valiudation from SRV, augmented with the full spec object
-
+- Ensured MCP uses all of a route's middleware stack
+- Added MCP tool call timeout
+- Fixed schema merge error in OAS 
 
 ## [v0.0.4] - Test pre-release
 
