@@ -4,10 +4,10 @@
  * This example demonstrates:
  * - Setting up an OAS-enhanced Express server
  * - Defining routes with OpenAPI metadata
- * - Request and response validation
+ * - Request validation
  * - Auto-generated API documentation
  *
- * Run with: node --experimental-strip-types simple-api.ts
+ * Run with: npm start (or node simple-api.ts)
  * Then visit: http://localhost:3000/docs
  */
 
@@ -46,6 +46,8 @@ const apiSpec = {
 
 // Initialize OAS-enhanced Express app
 const app = express();
+app.use(express.json());
+
 const OAS = OASRouter(app, apiSpec);
 
 // Simple in-memory user store
@@ -55,72 +57,65 @@ const users: Record<string, { id: string, name: string, email: string, age?: num
 };
 
 // GET /users - List all users
-app.get('/users',
-  definition({
-    summary: 'List all users',
-    description: 'Returns a list of all users in the system',
-    responses: {
-      200: {
-        description: 'List of users',
-        schema: {
-          type: 'array',
-          items: { $ref: '#/components/schemas/User' },
+app.get('/users', definition({
+  summary: 'List all users',
+  description: 'Returns a list of all users in the system',
+  responses: {
+    200: {
+      description: 'List of users',
+      content: {
+        'application/json': {
+          schema: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/User' },
+          },
         },
       },
     },
-  }),
-  OAS.response,
-  (req, res) => {
-    res.json(Object.values(users));
   },
-);
+}), (req, res) => {
+  res.json(Object.values(users));
+});
 
 // GET /users/:id - Get a user by ID
-app.get('/users/:id',
-  definition({
-    summary: 'Get a user by ID',
-    description: 'Returns a single user by their ID',
-    parameters: [
-      {
-        name: 'id',
-        in: 'path',
-        type: 'string',
-        required: true,
-        description: 'User ID',
-      },
-    ],
-    responses: {
-      200: {
-        description: 'User found',
-        schema: { $ref: '#/components/schemas/User' },
-      },
-      404: {
-        description: 'User not found',
-        schema: { $ref: '#/components/schemas/Error' },
-      },
+app.get('/users/:id', definition({
+  summary: 'Get a user by ID',
+  description: 'Returns a single user by their ID',
+  parameters: [
+    {
+      name: 'id',
+      in: 'path',
+      schema: { type: 'string' },
+      required: true,
+      description: 'User ID',
     },
-  }),
-  OAS.validation,
-  OAS.response,
-  (req, res) => {
-    const user = users[req.params.id];
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-    res.json(user);
+  ],
+  responses: {
+    200: {
+      description: 'User found',
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/User' } } },
+    },
+    404: {
+      description: 'User not found',
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
+    },
   },
-);
+}), OAS.validation, (req, res) => {
+  const user = users[req.params.id];
+  if (!user) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+  res.json(user);
+});
 
 // POST /users - Create a new user
-app.post('/users',
-  definition({
-    summary: 'Create a new user',
-    description: 'Creates a new user in the system',
-    parameters: [
-      {
-        name: 'body',
-        in: 'body',
-        required: true,
+app.post('/users', definition({
+  summary: 'Create a new user',
+  description: 'Creates a new user in the system',
+  requestBody: {
+    required: true,
+    content: {
+      'application/json': {
         schema: {
           type: 'object',
           properties: {
@@ -131,27 +126,26 @@ app.post('/users',
           required: ['name', 'email'],
         },
       },
-    ],
-    responses: {
-      201: {
-        description: 'User created',
-        schema: { $ref: '#/components/schemas/User' },
-      },
-      400: {
-        description: 'Invalid request',
-        schema: { $ref: '#/components/schemas/Error' },
-      },
     },
-  }),
-  OAS.validation,
-  OAS.response,
-  (req, res) => {
-    const id = String(Object.keys(users).length + 1);
-    const newUser = { id, ...req.body };
-    users[id] = newUser;
-    res.status(201).json(newUser);
   },
-);
+  responses: {
+    201: {
+      description: 'User created',
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/User' } } },
+    },
+    400: {
+      description: 'Invalid request',
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
+    },
+  },
+}), OAS.validation, (req, res) => {
+  const id = String(Object.keys(users).length + 1);
+  const newUser = { id, ...req.body };
+  users[id] = newUser;
+  res.status(201).json(newUser);
+});
+
+OAS.compile();
 
 // GET /docs - OpenAPI documentation endpoint
 app.get('/docs', OAS.documentation);

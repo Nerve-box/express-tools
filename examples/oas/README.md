@@ -5,8 +5,7 @@ This example demonstrates how to use the `@express-tools/oas` package to add Ope
 ## Features
 
 - OpenAPI 3.1.0 specification
-- Request validation
-- Response validation
+- Request and object validation
 - Auto-generated documentation endpoint
 - RESTful user management API
 
@@ -16,14 +15,19 @@ From the repository root:
 
 ```bash
 npm install
+npm run build
 cd examples/oas
 ```
+
+The example imports the package from its build output, so `npm run build` is needed after changing the package sources.
 
 ## Running the Example
 
 ```bash
-node simple-api.ts
+npm start
 ```
+
+Node 24+ runs the TypeScript file directly, `node simple-api.ts` works as well.
 
 ## Usage
 
@@ -71,9 +75,12 @@ curl -X POST http://localhost:3000/users \
 ### 1. Router Setup
 
 ```typescript
-import { router as OASRouter } from '@express-tools/oas';
+import { router as OASRouter, definition } from '@express-tools/oas';
 
-const app = OASRouter(express(), {
+const app = express();
+app.use(express.json()); // Parses JSON bodies, needed to validate them
+
+const OAS = OASRouter(app, {
   openapi: '3.1.0',
   info: { title: 'My API', version: '1.0.0' },
   components: { /* schemas */ }
@@ -86,24 +93,31 @@ const app = OASRouter(express(), {
 app.get('/users/:id',
   definition({
     summary: 'Get a user by ID',
-    parameters: [{ name: 'id', in: 'path', type: 'string' }],
-    responses: { 200: { schema: { $ref: '#/components/schemas/User' } } }
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    responses: {
+      200: {
+        description: 'User found',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/User' } } },
+      },
+    },
   }),
   (req, res) => { /* handler */ }
 );
+
+OAS.compile(); // Once all routes are registered
 ```
 
 ### 3. Validation
 
 ```typescript
-validation()  // Validates request parameters, query, body
-response()    // Validates response body against schema
+// Validates path, query, header and cookie parameters and the request body against the route definition
+app.post('/users', definition({ /* ... */ }), OAS.validation, (req, res) => { /* handler */ });
 ```
 
 ### 4. Documentation
 
 ```typescript
-app.get('/docs', documentation());  // Returns OpenAPI spec as JSON
+app.get('/docs', OAS.documentation);  // Returns the OpenAPI spec as JSON
 ```
 
 ## Next Steps

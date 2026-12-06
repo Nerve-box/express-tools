@@ -1,0 +1,8 @@
+{
+    "name": "express-tools-example-oas",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "start": "node simple-api.ts"
+    }
+}

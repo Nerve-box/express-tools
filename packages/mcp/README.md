@@ -4,7 +4,7 @@
 
 Expose existing Express routes as MCP tools with no handler changes.
 
-- Express 5 compatible - no wrappers or monkey-patching
+- Express v4 and v5 compatible - no wrappers or monkey-patching
 - Model Context Protocol (MCP) support via JSON-RPC 2.0
 - Expose your Express routes as AI-accessible tools
 - Automatic tool registration and discovery
@@ -22,10 +22,11 @@ npm i @express-tools/mcp
 Add the MCP router to your express app:
 
 ```javascript
-import Express from 'express';
+import express from 'express';
 import { definition, router as MCPRouter } from '@express-tools/mcp';
 
 const server = express();
+server.use(express.json()); // Parses JSON bodies of regular HTTP calls
 
 // Creates an MCP server
 const MCP = MCPRouter(server, {
@@ -39,8 +40,10 @@ const MCP = MCPRouter(server, {
 
 The MCP router automatically:
 - Sets up a JSON-RPC 2.0 endpoint at the specified `basePath` (default: `/mcp`)
-- Implements the MCP protocol methods: `initialize`, `tools/list`, `tools/call`
-- Scans your routes for MCP tool definitions on `compile()`
+- Implements the MCP protocol methods: `initialize`, `ping`, `tools/list`, `tools/call`
+- Scans your routes for MCP tool definitions on `compile()`, to be called once all routes are registered
+
+Register the MCP router after your global middleware (authentication, rate limiting...): the MCP endpoint is a regular `POST` route created when `MCPRouter` is called, so only the middleware registered before it applies to it.
 
 ## Defining MCP Tools
 
@@ -82,15 +85,24 @@ server.post('/calculate', definition({
 **How it works:**
 
 - When called via **HTTP POST**, `req.body` contains the JSON payload
-- When called via **MCP**, the tool arguments are automatically mapped to `req.body`
-- The response from `res.json()` works for both HTTP and MCP calls
+- When called via **MCP**, the tool arguments are automatically mapped to `req.body` (and to `req.params` / `req.query`)
+- MCP calls go through the whole route: middleware registered on the route (authentication, validation...) runs before the handler, exactly as it does for HTTP
+- The tool request inherits from the MCP HTTP request, so headers, `req.get()` and anything set by app-level middleware (e.g. `req.user`) are available
+- Whatever the route sends (`res.json()`, `res.send()`, `res.end()`...) becomes the tool result. Responses with a status of 400 or more, errors and timeouts are reported as tool errors (`isError: true`); messages of 5xx errors are not exposed
 - This unified approach means you write one handler for both access methods
+
+Tools can also provide their own `handler(args, req)`, which replaces the route handler for MCP calls; its return value is the tool result. Tool calls time out after 30 seconds by default, configurable with the `timeout` option (in milliseconds, `0` to disable).
+
+### Browser clients
+
+To protect against DNS rebinding attacks, requests carrying an `Origin` header (i.e. sent from a browser) are refused with `403` unless their origin is listed in the `allowedOrigins` option, e.g. `allowedOrigins: ['https://app.example.com']`. Requests without an `Origin` header, such as those from desktop and server-side MCP clients, are always accepted. Use `['*']` to allow every origin.
 
 ## MCP Protocol
 
 The router automatically handles the MCP protocol methods:
 
-- **`initialize`**: Returns server info and capabilities
+- **`initialize`**: Negotiates the protocol version (`2025-06-18`, `2025-03-26` or `2024-11-05`), returns server info and capabilities
+- **`ping`**: Returns an empty result
 - **`tools/list`**: Returns all registered tools
 - **`tools/call`**: Executes a tool by name with provided arguments
 
@@ -105,6 +117,7 @@ import express from 'express';
 import { definition, router as MCPRouter } from '@express-tools/mcp';
 
 const server = express();
+server.use(express.json());
 
 const MCP = MCPRouter(server, {
   serverInfo: {
@@ -157,7 +170,7 @@ server.post('/greet', definition({
   res.json(`Hello, ${name}!`);
 });
 
-compile(server);
+MCP.compile();
 
 server.listen(3000, () => {
   console.log('MCP server running on http://localhost:3000');

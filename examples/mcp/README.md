@@ -16,8 +16,11 @@ From the repository root:
 
 ```bash
 npm install
+npm run build
 cd examples/mcp
 ```
+
+The example imports the package from its build output, so `npm run build` is needed after changing the package sources.
 
 ## Running the Example
 
@@ -25,10 +28,10 @@ cd examples/mcp
 npm start
 ```
 
-Or directly:
+Or directly (Node 24+ runs TypeScript files):
 
 ```bash
-tsx index.ts
+node index.ts
 ```
 
 ## Usage
@@ -118,15 +121,23 @@ curl http://localhost:9001/pi/calculate?decimals=20
 ### 1. Router Setup
 
 ```typescript
+import express from 'express';
 import { router as MCPRouter } from '@express-tools/mcp';
 
-const server = MCPRouter(express(), {
+const server = express();
+server.use(express.json());
+
+const MCP = MCPRouter(server, {
   serverInfo: {
     name: 'math_formulas',
     version: '1.0.0'
   },
   basePath: '/mcp'  // JSON-RPC endpoint (default: '/mcp')
 });
+
+// ...route definitions
+
+MCP.compile(); // Once all routes are registered
 ```
 
 ### 2. Tool Definition
@@ -148,8 +159,8 @@ server.get('/pi/calculate',
   }),
   (req, res) => {
     // Handler works for both HTTP and MCP calls
-    // MCP arguments are automatically mapped to req.params/req.body
-    const result = calculatePi(req.params.decimals);
+    // MCP arguments are automatically mapped to req.body, req.params and req.query
+    const result = calculatePi(Number(req.query.decimals));
     res.json(result);
   }
 );
@@ -159,9 +170,9 @@ server.get('/pi/calculate',
 
 **Key Feature:** One handler for both access methods
 
-- **HTTP requests**: `req.params` and `req.body` work as normal
-- **MCP calls**: Tool arguments are automatically mapped to `req.body`
-- **Response**: `res.json()` works transparently for both protocols
+- **HTTP requests**: `req.params`, `req.query` and `req.body` work as normal
+- **MCP calls**: Tool arguments are automatically mapped to `req.body`, `req.params` and `req.query`, and the route's middleware runs before the handler
+- **Response**: `res.json()`, `res.send()`... work transparently for both protocols
 
 This means you don't need separate logic for HTTP vs MCP - write your handler once!
 
@@ -169,7 +180,8 @@ This means you don't need separate logic for HTTP vs MCP - write your handler on
 
 This implementation follows the [Model Context Protocol](https://modelcontextprotocol.io/) specification:
 
-- **initialize**: Establishes connection and exchanges capabilities
+- **initialize**: Establishes connection, negotiates the protocol version and exchanges capabilities
+- **ping**: Checks that the server is alive
 - **tools/list**: Lists all available tools
 - **tools/call**: Executes a specific tool with arguments
 

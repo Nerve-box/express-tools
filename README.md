@@ -14,7 +14,7 @@ Because Express and Express-like routing has been around for over 15 years and c
 
 ### How does it do it?
 
-The plugin system of Express-tools doesn't wrap, overload, or play with any Express internals and works on both legacy Express (pre-5.x) and the current LTS. This ensures that existing business logic remains unaffected.
+The plugin system of Express-tools doesn't wrap, overload, or modify Express and works on both legacy Express (4.16+) and the current LTS (5.x). This ensures that existing business logic remains unaffected.
 
 No new framework to learn, no monkey patching, just clean Express.
 
@@ -29,30 +29,40 @@ A common scenario when working with API gateways is that you feed them staticall
 
 Larger APIs also deal with massive definition files and must repeat common responses, headers, etc. multiple times.
 
-By defining routes as plain objects in the code, we gain insight from intellisense and can leverage [@express-tool/oas](./packages/oas/) to create a documentation route which dynamically outputs the API definition.
+By defining routes as plain objects in the code, we gain insight from intellisense and can leverage [@express-tools/oas](./packages/oas/) to create a documentation route which dynamically outputs the API definition.
 
 ```javascript
 
-import Express from 'express';
-import {definition, router as OASRouter} from '@express-tools/oas';
+import express from 'express';
+import { definition, router as OASRouter } from '@express-tools/oas';
 
 const server = express();
 
 const OAS = OASRouter(server, {
-  /* An OpenAPI spec JSON Object*/
+  /* An OpenAPI 3.x spec JSON Object, e.g. */
+  info: { title: 'My API', version: '1.0.0' },
+  components: {
+    schemas: {
+      User: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } } },
+    },
+  },
 });
 
 server.get('/user/:id', definition({
   description: 'Get a User by Id',
   parameters: [
-    { 
+    {
       name: 'id',
       in: 'path',
-      type: 'string',
+      required: true,
+      schema: { type: 'string' },
     }
   ],
   responses: {
-    default: { schema: { $ref: '#/definitions/user' } },
+    200: {
+      description: 'The user',
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/User' } } },
+    },
   },
 }), (req, res, next) => { /* Your business logic handler */ });
 
@@ -62,7 +72,7 @@ server.get('/openapi.json', OAS.documentation);
 
 ```
 
-In this example, we took an existing Express app with a `GET /user/:id` route and added the `server.use(OASRouter(...))` to initialize the OpenAPI router. Then, we added a `definition` middleware to the `GET /user/:id` route. Finally, we created a new route to print out the spec.
+In this example, we took an existing Express app with a `GET /user/:id` route and called `OASRouter(server, ...)` to initialize the OpenAPI router. Then, we added a `definition` middleware to the `GET /user/:id` route, compiled the definitions once all routes were registered, and created a new route to print out the spec.
 
 Now, instead of feeding a static spec to our API gateway, it can be fetched dynamically from the API itself.
 
@@ -75,12 +85,14 @@ Not only is this wasteful, but it also introduces new potential points of failur
 [@express-tools/mcp](./packages/mcp/) is a plugin that allows you to reuse your existing app and endpoints as MCP tools.
 
 ```javascript
-import Express from 'express';
+import express from 'express';
 import { definition, router as MCPRouter } from '@express-tools/mcp';
 
-// Wraps an existing Express app and adds MCP protocol support
 const server = express();
-const MCP = MCPRouter({
+server.use(express.json());
+
+// Adds MCP protocol support to an existing Express app
+const MCP = MCPRouter(server, {
   serverInfo: {
     name: 'my-calculator-service',
     version: '1.0.0',
@@ -118,9 +130,11 @@ server.post('/calculate', definition({
 });
 
 MCP.compile();
+
+server.listen(3000);
 ```
 
-In this example, our legacy app has one endpoint: `/calculate`. Under the hood, adding the `MCPRouter` plugin to our Express app spins up a JSON-RPC server and binds it to the route `/mcp`. Invoking the `definition` middleware creates a tool definition internally. 
+In this example, our legacy app has one endpoint: `/calculate`. Under the hood, adding the `MCPRouter` plugin to our Express app spins up a JSON-RPC server and binds it to the route `/mcp`. Invoking the `definition` middleware creates a tool definition internally, and `compile` registers it as an MCP tool. When an LLM calls the tool, its arguments are passed to the route as `req.body`, and the route's middleware runs as it would for a regular HTTP request.
 
 Now, LLMs can connect to the API directly via the `/mcp` endpoint.
 
@@ -136,15 +150,10 @@ This iteration has been thoroughly battle-tested in personal projects.
 
 A very special shoutout to [@drawm](https://github.com/drawm), [@mats852](https://github.com/mats852), [@emeraldsanto](https://github.com/emeraldsanto) and the many others that helped me write the early iterations of this.
 
-## TODO
-
-- More test cases (Ex: complex apps with nested routers)
-- Benchmark OAS validation against Zod
 
 
 ## Roadmap
 
-- [ ] JSON-RPC plugin
 - [ ] GraphQL plugin
 - [ ] Websockets plugin
 

@@ -100,7 +100,10 @@ export type RouteDefinitionOverride = OASOperation | OASRouteDefinition;
  * OpenAPI specification with components
  */
 export interface OASSpec extends Partial<OpenApiSpecification> {
-  /** Base path for all routes (e.g., '/api') */
+  /**
+   * Base path of the API (e.g., '/api'). It is stripped from the start of route paths
+   * ('/api/users' is documented as '/users') and documented as the default server when `servers` is empty.
+   */
   basePath?: string
   /** OpenAPI components (schemas, responses, parameters, etc.) */
   components?: {
@@ -162,13 +165,16 @@ export interface OASSpec extends Partial<OpenApiSpecification> {
  */
 export interface OASRouter {
   /**
-   * Manually trigger route scanning to build the OpenAPI specification.
-   * Use this when working with subrouters that won't call listen() directly.
+   * Scans the routes for definitions and builds the OpenAPI specification.
+   * Call it once all routes are registered; calling it again picks up routes added since.
    */
   compile: () => void
+  /** Route handler responding with the compiled specification as JSON */
   documentation: (req, res, next) => void
+  /** Middleware validating the request against the route definition. Must come after the definition middleware. */
   validation: (req, res, next) => void
-  response: (req, res, next) => void
+  /** Validates a value against a schema, which can reference the spec components. Returns the list of errors. */
+  validateObject: (obj: unknown, schema: Record<string, unknown>) => unknown[]
 }
 
 /**
@@ -196,11 +202,14 @@ declare module '@express-tools/oas' {
    *   parameters: [{
    *     name: 'id',
    *     in: 'path',
-   *     type: 'string',
-   *     required: true
+   *     required: true,
+   *     schema: { type: 'string' }
    *   }],
    *   responses: {
-   *     200: { schema: { $ref: '#/components/schemas/User' } }
+   *     200: {
+   *       description: 'The user',
+   *       content: { 'application/json': { schema: { $ref: '#/components/schemas/User' } } }
+   *     }
    *   }
    * }), (req, res) => {
    *   // handler
@@ -210,8 +219,8 @@ declare module '@express-tools/oas' {
   export function definition(override: RouteDefinitionOverride): RequestHandler;
 
   /**
-   * Wrap an Express app or router with OpenAPI functionality.
-   * Automatically scans routes when listen() is called.
+   * Add OpenAPI functionality to an Express app or router.
+   * Routes are scanned for definitions when `compile()` is called.
    * @param expressApp - Your express application
    * @param spec - OpenAPI specification (optional)
    * @returns OASRouter
@@ -220,7 +229,7 @@ declare module '@express-tools/oas' {
    * ```typescript
    * const server = express();
    *
-   * server.use(router({
+   * const OAS = router(server, {
    *   info: {
    *     title: 'My API',
    *     version: '1.0.0'
@@ -236,7 +245,12 @@ declare module '@express-tools/oas' {
    *       }
    *     }
    *   }
-   * }));
+   * });
+   *
+   * // ...route definitions
+   *
+   * OAS.compile();
+   * server.get('/openapi.json', OAS.documentation);
    * ```
    */
   export function router(expressApp: Express.Application, spec?: OASSpec): OASRouter;

@@ -1,6 +1,5 @@
-// import express from 'express';
 import express from 'express';
-import { definition, router as MCPRouter } from '@express-tools/mcp/src/index.ts';
+import { definition, router as MCPRouter } from '@express-tools/mcp';
 import * as PI from './pi/model.ts';
 import { calculate } from './pi/controller.ts';
 
